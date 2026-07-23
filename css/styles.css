@@ -1,520 +1,953 @@
 @charset "UTF-8";
 
-:root{
-  --title-text: #fff4e6;
-  --subtitle-text: #e0dedb;
-  --body-text: #b7b2ad;
-  --dark-background: #362a2a;
-  --darker-background: #2b2121;
-  --darkest-background: #1b1515;
+/* ==========================================================================
+   Tokens
+   ========================================================================== */
+
+:root {
+  /* Palette — "Ink and ember": dark, warm, low-key confident.
+     Raw values live here and nowhere else; everything below refers to the
+     semantic tokens so a future palette swap is a single-block edit. */
+  --ink: #14110f;
+  --ink-raised: #221d19;
+  --paper: #f4ede4;
+  --stone: #9c9186;
+  --ember: #c9683c;
+  --ember-bright: #d97d4e;
+
+  /* Semantic roles. Measured contrast against --ink / --ink-raised:
+     paper 16.2:1 / 14.4:1, stone 6.1:1 / 5.4:1, ember 5.0:1 / 4.4:1,
+     ember-bright 6.3:1 / 5.6:1, and ink-on-ember 5.0:1.
+
+     Note the one failure: ember as TEXT on the raised surface is 4.4:1, under
+     the 4.5:1 AA floor. Accent text on a raised surface therefore uses
+     --accent-on-raised instead. Ember is still fine on raised as a border or
+     focus ring, where the non-text threshold is 3:1. */
+  --surface: var(--ink);
+  --surface-raised: var(--ink-raised);
+  --text-strong: var(--paper);
+  --text: var(--stone);
+  --accent: var(--ember);
+  --accent-hover: var(--ember-bright);
+  --accent-on-raised: var(--ember-bright);
+  --on-accent: var(--ink);
+  /* Derived from the palette: stone dialled back for hairlines and outlines. */
+  --border: #362e28;
+
+  --font-body: "Lato", "Helvetica Neue", Arial, sans-serif;
+
+  /* Nav height drives the fixed-header offset for anchor links. */
+  --nav-height: 76px;
+  --container-max: 900px;
+  --gutter: clamp(1rem, 4vw, 2rem);
+  --radius: 10px;
+  --section-gap: clamp(4rem, 12vh, 9rem);
+
+  color-scheme: dark;
   scroll-behavior: smooth;
+  /* Keeps section headings clear of the fixed navbar when an anchor is used. */
+  scroll-padding-top: calc(var(--nav-height) + 1rem);
 }
 
-.splash-page-container{
-  position: fixed;
-  display: flex;
-  top: 0;
-  left: 0;
+/* ==========================================================================
+   Reset & base
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+figure {
+  margin: 0;
+}
+
+ul {
+  padding: 0;
+}
+
+html {
+  /* Guards against any single element forcing sideways scroll on small screens. */
+  overflow-x: hidden;
+}
+
+body {
+  min-height: 100vh;
+  background-color: var(--surface);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Scroll lock while the intro is on screen. Released the moment the heading
+   starts flying home, so the page is interactive as soon as it is legible. */
+html.intro-pending,
+html.intro-pending body,
+html.intro-active,
+html.intro-active body {
+  overflow: hidden;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+img {
+  height: auto;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* Ember reads unambiguously as "this is interactive" and sits at 5:1 against
+   both surfaces, comfortably past the 3:1 required of non-text indicators. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* ==========================================================================
+   Utilities
+   ========================================================================== */
+
+.container {
   width: 100%;
-  height: 100vh;
-  background: var(--darkest-background);
-  z-index: 200;
-  color: var(--body-text);  
-  text-align: center;
-  margin-left: 14px;
-  align-items: center;
-  justify-content: center;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
 }
 
-@keyframes fadeOut {
-  to{
-    opacity: 0;
-    z-index: -10;
+/* Hides content visually while keeping it focusable and announced by
+   screen readers — unlike display:none, which removes it from both. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 300;
+  transform: translate(-50%, -150%);
+  padding: 0.75rem 1.25rem;
+  background: var(--surface-raised);
+  color: var(--text-strong);
+  border-radius: 0 0 var(--radius) var(--radius);
+  text-decoration: none;
+  transition: transform 0.2s ease;
+}
+
+.skip-link:focus-visible {
+  transform: translate(-50%, 0);
+}
+
+.section {
+  padding-block: var(--section-gap);
+}
+
+/* ==========================================================================
+   Intro
+
+   A shared-element (FLIP) transition rather than a separate splash screen.
+   The masthead <h1> IS the text that gets typed: JS transforms it to the
+   centre of the viewport, types into it, then transforms it back to its real
+   position while the rest of the page fades in around it. Because only one
+   element is ever involved, there is nothing to hand off and nothing to
+   cross-fade, which is what makes the landing feel continuous.
+
+   Only transform and opacity are animated — no layout properties — so the
+   whole sequence stays on the compositor.
+   ========================================================================== */
+
+.intro-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: none;
+  background: var(--surface);
+  opacity: 1;
+}
+
+/* Covers the page from the very first paint — before scripts.js has even run —
+   so the heading is never seen sitting in its final spot before the intro
+   picks it up. Shown only when JS is present to also take it away again.
+
+   Every rule that shows the veil is gated on an intro class on <html>, so
+   clearing those classes is guaranteed to reveal the page — the failsafe in
+   the <head> cannot leave a visible overlay behind. */
+.js.intro-pending .intro-veil,
+.js.intro-active .intro-veil.is-on,
+.js.intro-reveal .intro-veil.is-on {
+  display: block;
+}
+
+.js .intro-veil.is-fading {
+  opacity: 0;
+  transition: opacity 750ms ease-out;
+}
+
+/* Lift the heading above the veil for the whole sequence, including the fade
+   out, so it is continuously visible while everything else resolves. */
+.js.intro-pending #heroName,
+.js.intro-active #heroName,
+.js.intro-reveal #heroName {
+  position: relative;
+  z-index: 160;
+  will-change: transform;
+}
+
+/* Held invisible until JS has measured and moved it to the centre, otherwise
+   it would flash in its final position first. */
+.js.intro-pending #heroName,
+.js.intro-active #heroName {
+  opacity: 0;
+}
+
+.js.intro-active #heroName.is-placed,
+.js.intro-reveal #heroName {
+  opacity: 1;
+  transition: opacity 260ms ease-out;
+}
+
+.intro-caret {
+  display: inline-block;
+  width: 0.055em;
+  height: 0.8em;
+  margin-left: 0.06em;
+  background: currentColor;
+  animation: caretBlink 1.05s steps(2, start) infinite;
+}
+
+@keyframes caretBlink {
+  to {
+    visibility: hidden;
   }
 }
 
-.fade-out{
+/* Everything that is not the heading starts hidden and fades in around it.
+   These selectors deliberately avoid any ancestor of #heroName — setting
+   opacity on an ancestor would create a stacking context and drag the heading
+   back underneath the veil. */
+.js.intro-pending .navbar,
+.js.intro-pending .big-description,
+.js.intro-pending main > section,
+.js.intro-pending .site-footer,
+.js.intro-active .navbar,
+.js.intro-active .big-description,
+.js.intro-active main > section,
+.js.intro-active .site-footer {
+  opacity: 0;
+}
+
+/* Must stay after the rules above — same specificity, so source order wins. */
+.js.intro-reveal .navbar,
+.js.intro-reveal .big-description,
+.js.intro-reveal main > section,
+.js.intro-reveal .site-footer {
   opacity: 1;
-  animation: fadeOut 1s ease-out 9s forwards;
+  transition: opacity 850ms ease-out 150ms;
 }
 
-.page-design{
-  display: flex;
-  overflow-y: hidden;
-  background-color: var(--darkest-background);
-  color: var(--body-text);
-  font-family: Lato;  
-  justify-content: center;
-  align-items: center;
-}
+/* ==========================================================================
+   Navigation
+   ========================================================================== */
 
-.page-design.unlock-scroll{
-  overflow-y: scroll;
-}
-
-.section-title{
-  color: var(--subtitle-text);
-  font-size: 35px;
-  text-align: center;
-}
-.section-text{
-  color: var(--body-text);
-  font-size: 20px;
-  font-weight: 400;
-}
-.tech-stack-bullets{
-  font-size: 20px;
-  font-weight: 100;
-  column-count: 2;
-  column-gap: 30px;
-}
-
-
-
-.navbar{
+.navbar {
   position: fixed;
-  z-index: 1;
   top: 0;
   right: 0;
   left: 0;
-  padding: 15px;
-	float: left;
-  width: 100%;
-  background: var(--darkest-background);
-  transition: top 0.5s;
+  z-index: 100;
+  background: var(--surface);
+  transition: transform 0.4s ease;
 }
 
-.name-link{
-  float: left;
-  color: var(--title-text);
-  font-size: 30px;
-  text-align: center;
-  padding: 15px;
+.navbar.is-hidden {
+  /* Percentage of the navbar's own height, so it always clears the viewport
+     no matter how tall the bar gets on small screens. */
+  transform: translateY(-100%);
+}
+
+.navbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: var(--nav-height);
+  padding-block: 0.5rem;
+}
+
+.name-link {
+  color: var(--text-strong);
+  font-size: clamp(1.25rem, 3vw, 1.75rem);
+  font-weight: 700;
   text-decoration: none;
+  white-space: nowrap;
 }
 
-.navbar-items{
+.navbar-items {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.25rem, 2vw, 1.5rem);
   list-style: none;
-  float: right;
-  margin-right: 50px;
-}
-
-.navbar-item{
-  float: left;
-  margin: 0 30px;
 }
 
 .navbar-item a {
-  display:inline-block;
-  color: var(--subtitle-text);
-  font-size: 20px;
-  text-align: center;
-  padding: 15px;
+  display: inline-block;
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--radius);
+  /* Secondary to the wordmark, so stone rather than paper. */
+  color: var(--text);
+  font-size: clamp(0.95rem, 1.4vw, 1.125rem);
   text-decoration: none;
-  border-radius: 10px;
-  background: linear-gradient(to left, transparent 50%, var(--darker-background) 50%) right;
+  white-space: nowrap;
+  background: linear-gradient(to left, transparent 50%, var(--surface-raised) 50%) right;
   background-size: 200%;
-  transition: .5s ease-out;
+  transition: background-position 0.4s ease-out, color 0.3s ease;
 }
 
-/* Change the link color to #111 (black) on hover */
-.navbar-item a:hover {
+.navbar-item a:hover,
+.navbar-item a:focus-visible {
+  background-position: left;
+  color: var(--text-strong);
+}
+
+/* The section you are currently in gets the accent — colour plus the raised
+   background, so it is not signalled by hue alone. The brighter ember is used
+   because the slid-in background is the raised surface, where plain ember
+   would fall to 4.4:1. */
+.navbar-item a[aria-current="true"] {
+  color: var(--accent-on-raised);
   background-position: left;
 }
 
-.big-name-title{
-  font-size: 100px;
-  font-stretch: ultra-expanded;
-  font-weight: 1000;
-  color: var(--title-text);
-}
-.big-description{
-  font-size: 25px;
-  font-weight: 300;
-  color: var(--title-text);
-}
-
-.container,
-.container-fluid,
-.container-xxl,
-.container-xl,
-.container-lg,
-.container-md,
-.container-sm {
-  width: 100%;
-  padding-right: var(--bs-gutter-x, 0.75rem);
-  padding-left: var(--bs-gutter-x, 0.75rem);
-  padding-top: var(--bs-gutter-x, 0.75rem);
-  padding-bottom: var(--bs-gutter-x, 0.75rem);
-  margin-right: auto;
-  margin-left: auto;
-  margin-top: auto;
-  margin-bottom: auto;
-}
-
-.masthead-display{
-  display: flex;
-  text-align: center;
-}
-
-.masthead{
-  height: 100vh;
-  max-width: 800px;
-  margin: auto;
-  display: flex;
-  justify-content: center;
+/* Hamburger — revealed by the media query below, and only when JS is present. */
+.nav-toggle {
+  display: none;
   align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: transparent;
+  cursor: pointer;
 }
+
+.nav-toggle-bars,
+.nav-toggle-bars::before,
+.nav-toggle-bars::after {
+  display: block;
+  width: 20px;
+  height: 2px;
+  background: var(--text-strong);
+  transition: transform 0.3s ease, opacity 0.2s ease;
+}
+
+.nav-toggle-bars::before,
+.nav-toggle-bars::after {
+  content: "";
+  position: absolute;
+}
+
+.nav-toggle-bars::before {
+  transform: translateY(-6px);
+}
+
+.nav-toggle-bars::after {
+  transform: translateY(6px);
+}
+
+.nav-toggle[aria-expanded="true"] .nav-toggle-bars {
+  background: transparent;
+}
+
+.nav-toggle[aria-expanded="true"] .nav-toggle-bars::before {
+  transform: rotate(45deg);
+}
+
+.nav-toggle[aria-expanded="true"] .nav-toggle-bars::after {
+  transform: rotate(-45deg);
+}
+
+/* ==========================================================================
+   Masthead
+   ========================================================================== */
+
+.masthead {
+  display: flex;
+  align-items: center;
+  min-height: 100vh;
+  /* svh tracks the visible viewport on mobile, where browser chrome makes
+     100vh taller than what the user can actually see. */
+  min-height: 100svh;
+  padding-top: var(--nav-height);
+  padding-bottom: var(--section-gap);
+}
+
+.masthead-inner {
+  text-align: left;
+}
+
+.big-name-title {
+  color: var(--text-strong);
+  font-size: clamp(2.75rem, 11vw, 6.25rem);
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.big-description {
+  margin-top: clamp(1rem, 3vh, 2rem);
+  /* Stone, not paper: the palette reference keeps the hero subline muted so
+     the name carries the emphasis on its own. 6.1:1, still well past AA. */
+  color: var(--text);
+  font-size: clamp(1.05rem, 2.2vw, 1.5rem);
+  font-weight: 300;
+}
+
 .link {
   position: relative;
-  color: var(--title-text);
+  color: var(--text-strong);
   text-decoration: none;
 }
-
-.link:hover {
-  color: var(--title-text);
-}
-
 
 .link::before {
   content: "";
   position: absolute;
-  display: flex;
+  bottom: -2px;
+  left: 0;
   width: 100%;
   height: 2px;
-  bottom: 0;
-  left: 0;
-  background-color: var(--title-text);
+  background-color: var(--accent);
   transform: scaleX(0);
+  transform-origin: left;
   transition: transform 0.3s ease;
 }
 
-.link:hover::before {
+.link:hover,
+.link:focus-visible {
+  color: var(--accent);
+}
+
+.link:hover::before,
+.link:focus-visible::before {
   transform: scaleX(1);
 }
 
-.about-section{
-  height: auto;
-  max-width: 800px;
-  padding: 15vh 0vh;
-  margin: auto;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+/* ==========================================================================
+   Shared section typography
+   ========================================================================== */
+
+.section-title {
+  margin-bottom: clamp(1.5rem, 4vh, 2.5rem);
+  color: var(--text-strong);
+  font-size: clamp(1.75rem, 5vw, 2.25rem);
+  text-align: center;
 }
 
-.experience-section{
-  min-height: 750px;
-  padding: 15vh 0vh;
+.section-text {
+  color: var(--text);
+  font-size: clamp(1rem, 1.6vw, 1.25rem);
+  font-weight: 400;
+}
+
+.about-section .section-text + .section-text {
+  margin-top: 1.25rem;
+}
+
+/* Skills, as a definition list: the category is the term and the stack is the
+   definition, so the relationship survives without the visual layout. */
+.skills-grid {
   display: grid;
-  grid-template-rows: min-content;
-  justify-content: center;
-  align-items:first baseline;
+  grid-template-columns: max-content 1fr;
+  gap: 0.75rem 1.5rem;
+  margin-top: 2rem;
 }
 
+.skills-grid dt {
+  color: var(--text-strong);
+  font-weight: 700;
+  white-space: nowrap;
+}
 
+.skills-grid dd {
+  margin: 0;
+  color: var(--text);
+}
+
+/* ==========================================================================
+   Experience tabs
+   ========================================================================== */
 
 .tab-container {
-  background-color: transparent;
-  border: 0px transparent;
-  outline: 0px transparent;
   display: flex;
   flex-wrap: wrap;
-  max-width: 750px;
-  margin: 20px ;
+  gap: 0.5rem;
 }
 
-.tab-container input[type="radio"]{
-  display: none;
+/* Visually hidden rather than display:none, so the radios stay keyboard
+   focusable and exposed to assistive technology. */
+.tab-radio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
 }
 
-.tab-container label{
-  padding: 20px;
-  height: 20px;
-  margin-right: auto;
-  margin-left: auto;
-  margin-bottom: 0px;
-  border-radius: 10px;
-  font-size: 20px;
-  background: linear-gradient(to left, var(--darkest-background) 50%, var(--darker-background) 50%) right;
+.tab-label {
+  flex: 1 1 auto;
+  padding: 0.85rem 1.25rem;
+  border-radius: var(--radius);
+  /* Reserved so selecting a tab does not shift the row. */
+  border-bottom: 2px solid transparent;
+  font-size: clamp(0.95rem, 1.8vw, 1.125rem);
+  text-align: center;
+  cursor: pointer;
+  background: linear-gradient(to left, var(--surface) 50%, var(--surface-raised) 50%) right;
   background-size: 200%;
-  transition: .5s ease-out;
+  transition: background-position 0.4s ease-out, color 0.3s ease, border-color 0.3s ease;
 }
 
-.tab-container label:hover{
-  background: linear-gradient(to right, var(--darker-background) 50%, var(--darkest-background) 50%) left;
-  background-size: 200%;
-  transition: .5s ease-out;
+.tab-label:hover {
+  background-position: left;
+  color: var(--text-strong);
 }
 
+/* Selection is carried by the underline and the raised background as well as
+   the colour, so it does not depend on hue alone. */
+.tab-radio:checked + .tab-label {
+  background: var(--surface-raised);
+  border-bottom-color: var(--accent);
+  color: var(--text-strong);
+}
 
-.tab-container .tab{
+/* Keyboard focus ring lives on the label, since the input itself is hidden. */
+.tab-radio:focus-visible + .tab-label {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.tab {
   order: 1;
-  margin-bottom: auto;
+  flex-basis: 100%;
   display: none;
+  padding-top: 1.5rem;
 }
 
-.tab-container input[type="radio"]:checked + label + .tab{
+.tab-radio:checked + .tab-label + .tab {
   display: block;
 }
 
-.tab-container input[type="radio"]:checked + label{
-  background: var(--darker-background);
+/* One role inside a tab. The University Internships tab stacks three of these,
+   the single-employer tabs hold one, and both cases use the same component. */
+.role h3 {
+  color: var(--text-strong);
+  font-size: clamp(1.25rem, 3vw, 1.6rem);
 }
 
-.tab-container h3{
-  font-size: 30px;
-}
-.tab-container h4{
-  font-size: 22px;
+.role-meta {
+  margin-top: 0.15rem;
+  color: var(--text);
+  font-size: clamp(0.95rem, 2vw, 1.1rem);
   font-style: italic;
-  margin-top: -20px;
 }
 
+/* Separator only between roles, so a single-role tab stays clean. */
+.role + .role {
+  margin-top: 2.5rem;
+  padding-top: 2.5rem;
+  border-top: 1px solid var(--border);
+}
 
-.projects-section{
-  height: auto;
-  padding: 15vh 0vh;
-  max-width: 800px;
-  margin: auto;
+.tab ul {
+  margin-top: 1rem;
+  padding-left: 1.25rem;
+}
+
+.tab li + li {
+  margin-top: 0.5rem;
+}
+
+/* ==========================================================================
+   Projects
+
+   Text-only cards. The previous layout paired every project with a screenshot
+   and a desaturate-until-hover reveal; the current project set has no imagery,
+   so that whole system is gone rather than left behind unused.
+   ========================================================================== */
+
+.project-list {
   display: grid;
-  justify-content: center;
+  gap: clamp(1rem, 2.5vw, 1.5rem);
+}
+
+.project-card {
+  padding: clamp(1.25rem, 3.5vw, 2rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background-color: var(--surface-raised);
+  transition: border-color 0.3s ease;
+}
+
+.project-card:hover,
+.project-card:focus-within {
+  border-color: var(--accent);
+}
+
+.project-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.project-card-head h3 {
+  color: var(--text-strong);
+  font-size: clamp(1.2rem, 2.8vw, 1.5rem);
+}
+
+.project-dates {
+  color: var(--text);
+  font-size: 0.95rem;
+  font-style: italic;
+  white-space: nowrap;
+}
+
+/* Stack chips. Not links, so they stay non-interactive and low-contrast. */
+.tech-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  list-style: none;
+}
+
+.tech-tags li {
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+/* The grouped university card: several small entries inside one card. */
+.uni-project-list {
+  display: grid;
+  gap: 1.75rem;
+  list-style: none;
+}
+
+.uni-project-list > li + li {
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.uni-project-list h4 {
+  margin-bottom: 0.4rem;
+  color: var(--text-strong);
+  font-size: 1.0625rem;
+}
+
+.uni-project-stack {
+  margin-top: 0.5rem;
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+/* Sits on the raised card surface, where plain ember would only reach 4.4:1. */
+.uni-project-list .link {
+  display: inline-flex;
   align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+  color: var(--accent-on-raised);
+  font-size: 0.9375rem;
 }
 
+.uni-project-list .link::before {
+  background-color: var(--accent-on-raised);
+}
 
+.uni-project-list .link:hover,
+.uni-project-list .link:focus-visible {
+  color: var(--accent-on-raised);
+}
 
-.text-left-pic-right{
-  padding-top: 15px;
-  padding-bottom: 15px;
+.uni-project-list .link svg {
+  flex: none;
+}
+
+/* ==========================================================================
+   Contact
+   ========================================================================== */
+
+.contact-section {
+  /* Only .section's own padding — adding margin here on top of the previous
+     section's padding leaves a doubled gap. */
+  padding-inline: var(--gutter);
+}
+
+.contact-inner {
+  max-width: 640px;
+  padding: clamp(1.5rem, 5vw, 3rem);
+  /* The raised surface already separates the card; a full-strength stone
+     outline on top of it reads as a box rather than a panel. */
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background-color: var(--surface-raised);
+}
+
+.email-form {
   display: grid;
-  column-gap: 20px;
-  margin-left: -150px;
+  gap: 1.5rem;
+  width: 100%;
 }
 
-.projects-text-left{
-  grid-column: 1;
-  grid-row: 1;
-  margin-top: auto;
-  margin-bottom: auto;
-}
-
-.projects-text-left p{
-  margin: 10px;
-}
-
-.projects-text-left h3{
-  color: var(--subtitle-text);
-}
-
-.project-picture-right{
-  grid-column: 2;
-  grid-row: 1;
-  margin-top: auto;
-  margin-bottom: auto;
-  }
-
-.project-picture-right a{
-  text-decoration: none;
-  grid-column: 2;
-  color: transparent;
-  transition: 0.25s;
-  justify-content: center;
-  align-items: center;
-}
-
-.project-picture-right a:hover{
-  color: var(--body-text);
-  opacity: 100%;
-  transition: 0.25s;
-}
-
-.project-picture-right img{
-  max-width: 350px;
-  height: auto;
-  
-  opacity: 50%;
-  transition: 0.4s;
-  filter: brightness(90%) saturate(0%) sepia(100%);
-  transition: 0.4s;
-}
-
-.project-picture-right img:hover{
-  opacity: 100%;
-  transition: 0.4s;
-  filter: none;
-  transition: 0.4s;
-}
-
-.text-right-pic-left{
-  padding-top: 15px;
-  padding-bottom: 15px;
+.field {
   display: grid;
-  column-gap: 20px;
-  margin-right: -150px;
+  gap: 0.4rem;
 }
 
-.projects-text-right{
-  grid-column: 2;
-  grid-row: 1;
-  margin-top: auto;
-  margin-bottom: auto;
+.field-label {
+  color: var(--text-strong);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
-.projects-text-right p{
-  margin: 10px;
+.field-optional {
+  font-weight: 400;
+  opacity: 0.75;
 }
 
-.projects-text-right h3{
-  color: var(--subtitle-text);
-}
-
-.project-picture-left{
-  grid-column: 1;
-  grid-row: 1;
-  margin-top: auto;
-  margin-bottom: auto;
-  }
-
-.project-picture-left a{
-  text-decoration: none;
-  grid-column: 1;
-  color: transparent;
-  transition: 0.25s;
-  justify-content: center;
-  align-items: center;
-}
-
-.project-picture-left a:hover{
-  color: var(--body-text);
-  opacity: 100%;
-  transition: 0.25s;
-}
-
-.project-picture-left img{
-  max-width: 350px;
-  height: auto;
-  opacity: 50%;
-  transition: 0.4s;
-  filter: brightness(90%) saturate(0%) sepia(100%);
-  transition: 0.4s;
-}
-
-.project-picture-left img:hover{
-  opacity: 100%;
-  transition: 0.4s;
-  filter: none;
-  transition: 0.4s;
-}
-
-
-
-.contact-section{
-  height: auto;
-  padding: 20vh 0vh;
-  max-width: 800px;
-  margin: auto;
-  display: grid;
-  justify-content: center;
-  align-items: center;
-  background-color: var(--darker-background);
-  border-radius: 30px;
-  border: 2px solid var(--body-text);
-  
-}
-
-.email-form{
-  width: 500px;
-  display: grid;
-  row-gap: 15px;
-}
-
-.one-line-input{
-  height: 20px;
-  padding: 10px;
+.one-line-input,
+.multi-line-input {
+  width: 100%;
+  padding: 0.65rem 0.5rem;
+  border: none;
+  border-bottom: 1px solid var(--text);
+  border-radius: 0;
   background-color: transparent;
-  color: var(--body-text);
-  font-size: 15px;
+  color: var(--text-strong);
+  /* 16px minimum: anything smaller makes iOS Safari zoom the page on focus. */
+  font-size: 1rem;
+  transition: border-color 0.25s ease;
+}
+
+.multi-line-input {
+  resize: vertical;
+  min-height: 6rem;
+  overflow-y: hidden;
+}
+
+.one-line-input::placeholder,
+.multi-line-input::placeholder {
+  color: var(--text);
+  opacity: 0.65;
+}
+
+.one-line-input:focus,
+.multi-line-input:focus {
   outline: none;
-  border: none;
-  border-bottom: 1px solid var(--body-text);
+  border-bottom-color: var(--accent);
 }
 
-.one-line-input::placeholder{
-  border: none;
-  outline: none;
-  color: var(--body-text);
-  font-size: 15px;
+.one-line-input:focus-visible,
+.multi-line-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
-.one-line-input:focus{  
-  outline: none;
+/* The one primary action on the page, so it is the one solid ember element.
+   Ink on ember measures 5.0:1. */
+.submit-button {
+  justify-self: start;
+  padding: 0.75rem 2rem;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  background-color: var(--accent);
+  color: var(--on-accent);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
 }
 
-.multi-line-input{
-  padding: 10px;
-  resize: none;
-  background-color: transparent;
-  color: var(--body-text);
-  outline: none;
-  border: none;
-  border-bottom: 1px solid var(--body-text);
-  font-family: Lato;
-  font-size: 15px;
+.submit-button:hover,
+.submit-button:focus-visible {
+  background-color: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
-.multi-line-input::placeholder{
-  border: none;
-  outline: none;
-  color: var(--body-text);
-  font-family: Lato;
-  font-size: 15px;
-}
-
-.multi-line-input:focus{  
-  outline: none;
-}
-
-.submit-button{
-  padding: 10px;
-  background-color: transparent;
-  border: 2px solid var(--body-text);
-  border-radius: 10px;
-  font-size: 15px;
-  color: var(--body-text);
-  background: linear-gradient(to left, transparent 50%, var(--body-text) 50%) right;
-  background-size: 200%;
-  transition: .5s ease-out;
-}
-
-.submit-button:hover{
-  background-position: left;
-}
-
-.socials{
-  display: grid;
-  column-count: 3;
-  margin: 15px;
-  margin-top: 50px;
-}
-
-.c1{
-  grid-column: 1;
+.socials {
+  display: flex;
   justify-content: center;
-}
-
-.c2{
-grid-column: 2;
-justify-content: center;
-}
-
-.c3{
-grid-column: 3;
-justify-content: center;
+  gap: clamp(1.5rem, 6vw, 3rem);
+  margin-top: 3rem;
+  list-style: none;
 }
 
 .social-icon {
   display: flex;
-  color: var(--body-text);
-  
+  align-items: center;
+  justify-content: center;
+  /* 44px keeps the tap target at the accessible minimum on touch screens. */
+  width: 44px;
+  height: 44px;
+  color: var(--text);
+  transition: color 0.25s ease, transform 0.25s ease;
+}
+
+.social-icon:hover,
+.social-icon:focus-visible {
+  color: var(--accent);
+  transform: translateY(-2px);
+}
+
+/* ==========================================================================
+   Footer
+   ========================================================================== */
+
+.site-footer {
+  padding-block: 2rem;
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.95rem;
+  text-align: center;
+}
+
+/* ==========================================================================
+   Tablet
+   ========================================================================== */
+
+@media (max-width: 900px) {
+  :root {
+    --nav-height: 68px;
+  }
+
+  /* The date can wrap under the title rather than fighting it for the row. */
+  .project-card-head {
+    flex-direction: column;
+  }
+
+  .project-dates {
+    white-space: normal;
+  }
+}
+
+/* ==========================================================================
+   Mobile
+   ========================================================================== */
+
+@media (max-width: 720px) {
+  :root {
+    --nav-height: 64px;
+  }
+
+  /* Collapsible menu, but only where JS can reopen it. Without the .js class
+     the list stays visible as a wrapped row. */
+  .js .nav-toggle {
+    display: flex;
+  }
+
+  .js .navbar-items {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 0.5rem var(--gutter) 1rem;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: none;
+  }
+
+  .js .navbar-items.is-open {
+    display: flex;
+  }
+
+  .navbar-item a {
+    display: block;
+    padding: 0.9rem 0.75rem;
+    font-size: 1.05rem;
+  }
+
+  .navbar-items {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  /* Term above definition once there is no room for two columns. */
+  .skills-grid {
+    grid-template-columns: 1fr;
+    gap: 0.25rem;
+  }
+
+  .skills-grid dd:not(:last-of-type) {
+    margin-bottom: 1rem;
+  }
+
+  .tab-label {
+    flex-basis: 100%;
+  }
+
+  .submit-button {
+    justify-self: stretch;
+    text-align: center;
+  }
+}
+
+/* ==========================================================================
+   Motion preferences
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

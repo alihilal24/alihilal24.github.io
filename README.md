@@ -1,20 +1,57 @@
 # Personal Website (alihilal24.github.io)
 
-This is a personal project where I develop my personal website. As of now, this website can only be viewed on laptops and tablet. Mobile still under development. 
+This is a personal project where I develop my personal website. It is responsive across desktop, tablet, and mobile.
 
 Link: [Click here to visit](https://alihilal24.github.io/)
 
 Website Status: ```Active```
 
-## Not-My-Code Refrences:
-- [Typed JS](https://github.com/mattboldt/typed.js)
-- [Font Awesome](https://fontawesome.com/)
+## Structure
+- `index.html` — page markup
+- `css/styles.css` — all styling; tokens up top, breakpoints at 900px (tablet) and 720px (mobile)
+- `js/scripts.js` — FLIP intro transition, nav auto-hide, mobile menu, active-section highlighting, auto-growing textarea
+- `assets/` — images and favicon
+
+## Local preview
+
+```bash
+python3 -m http.server 4173
+```
+
+Then open http://localhost:4173.
+
+## Notes
+- **The intro is a FLIP shared-element transition, not a splash screen.** There is only one "Ali Hilal" on the page — the masthead `<h1>`. On load it is measured in its natural position, transformed to the centre of the viewport over a full-bleed veil, typed into character by character, then released so it glides back into place while the rest of the site fades in around it. Because no second element is involved there is nothing to hand off and no cross-fade, which is what makes the landing read as continuous. Only `transform` and `opacity` animate, so nothing re-lays-out mid-flight.
+- The heading text lives in the markup, so it still renders for search engines and with JavaScript unavailable.
+- The intro is skippable with any key or pointer press, is skipped entirely under `prefers-reduced-motion`, and every rule that shows the veil is gated on a class on `<html>` — so the failsafe timer in `<head>` is guaranteed to reveal the page even if `scripts.js` never loads or stalls partway through.
+- The Projects section is text-only cards. The earlier screenshot-plus-hover-reveal layout was removed along with its CSS when the project list changed, so nothing is left behind unused.
+- Content (experience, projects, skills, bio) tracks `Ali Hilal Resume May 2026.pdf`. The University Internships tab and the three university projects are carried over from the site's earlier content and are not on the resume.
+
+## Not-My-Code References:
+- [Font Awesome](https://fontawesome.com/) — icon artwork, now inlined as SVG rather than loaded at runtime
 - [Form Submit](https://formsubmit.co/)
 
-## Colors: 
-- Title text: `#fff4e6`
-- Subtitle text: `#e0dedb`
-- Body text: `#b7b2ad`
-- Dark color: `#362a2a`
-- Darker color: `#2b2121`
-- Darkest color: `#1b1515`
+## Colors — "Ink and ember"
+
+Dark, warm, low-key confident. Raw values are declared once at the top of
+`css/styles.css` and everything else refers to the semantic tokens, so
+swapping the palette is a single-block edit.
+
+| Token | Hex | Role |
+|---|---|---|
+| `--ink` | `#14110F` | Page background |
+| `--ink-raised` | `#221D19` | Cards, nav menu, selected tab |
+| `--paper` | `#F4EDE4` | Headings and high-emphasis text |
+| `--stone` | `#9C9186` | Body copy, nav links, icons |
+| `--ember` | `#C9683C` | Accent: primary button, links, focus rings, active nav |
+| `--ember-bright` | `#D97D4E` | Hover accent, and accent text on raised surfaces |
+| `--border` | `#362E28` | Hairlines and outlines (derived) |
+
+Measured contrast against `--ink` / `--ink-raised`: paper 16.2:1 / 14.4:1,
+stone 6.1:1 / 5.4:1, ember 5.0:1 / **4.4:1**, ember-bright 6.3:1 / 5.6:1,
+ink-on-ember 5.0:1.
+
+The one pairing that fails AA is ember as *text* on the raised surface (4.4:1,
+under the 4.5:1 floor), so accent text on a raised surface uses
+`--accent-on-raised` (ember-bright) instead. Ember on raised is still fine for
+borders and focus rings, where the non-text threshold is 3:1.
