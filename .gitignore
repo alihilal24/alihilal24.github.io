@@ -1,3 +1,6 @@
 .DS_Store
 **/.DS_Store
 Thumbs.db
+
+# Local Claude Code config (dev-server launch settings, not part of the site)
+.claude/
