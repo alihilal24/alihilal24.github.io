@@ -9,6 +9,9 @@
      Raw values live here and nowhere else; everything below refers to the
      semantic tokens so a future palette swap is a single-block edit. */
   --ink: #14110f;
+  /* Channel form, so the navbar can go translucent without hard-coding the
+     colour a second time. */
+  --ink-rgb: 20, 17, 15;
   --ink-raised: #221d19;
   --paper: #f4ede4;
   --stone: #9c9186;
@@ -209,8 +212,12 @@ textarea {
   display: block;
 }
 
+/* pointer-events:none as soon as it starts fading — the page is already
+   interactive at that point (reveal() drops the scroll lock), so a still-
+   present veil would otherwise swallow clicks for the length of the fade. */
 .js .intro-veil.is-fading {
   opacity: 0;
+  pointer-events: none;
   transition: opacity 750ms ease-out;
 }
 
@@ -258,10 +265,12 @@ textarea {
    back underneath the veil. */
 .js.intro-pending .navbar,
 .js.intro-pending .big-description,
+.js.intro-pending .hero-aside,
 .js.intro-pending main > section,
 .js.intro-pending .site-footer,
 .js.intro-active .navbar,
 .js.intro-active .big-description,
+.js.intro-active .hero-aside,
 .js.intro-active main > section,
 .js.intro-active .site-footer {
   opacity: 0;
@@ -270,6 +279,7 @@ textarea {
 /* Must stay after the rules above — same specificity, so source order wins. */
 .js.intro-reveal .navbar,
 .js.intro-reveal .big-description,
+.js.intro-reveal .hero-aside,
 .js.intro-reveal main > section,
 .js.intro-reveal .site-footer {
   opacity: 1;
@@ -280,14 +290,47 @@ textarea {
    Navigation
    ========================================================================== */
 
+/* Transparent at the top of the page so the hero glow runs behind it in one
+   continuous wash — an opaque bar cuts a hard horizontal line straight through
+   the gradient. A backdrop only appears once you have scrolled, where the nav
+   would otherwise sit over arbitrary content. */
 .navbar {
   position: fixed;
   top: 0;
   right: 0;
   left: 0;
   z-index: 100;
-  background: var(--surface);
-  transition: transform 0.4s ease;
+  background: transparent;
+  transition: transform 0.4s ease, background-color 0.35s ease,
+    border-color 0.35s ease;
+  border-bottom: 1px solid transparent;
+}
+
+.navbar.is-scrolled {
+  /* 0.92 alpha keeps text contrast within a hair of solid --ink while still
+     reading as a glass panel. */
+  background-color: rgba(var(--ink-rgb), 0.92);
+  border-bottom-color: var(--border);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .navbar.is-scrolled {
+    background-color: rgba(var(--ink-rgb), 0.72);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+}
+
+/* With the mobile menu open the bar and the dropdown form one panel, so the
+   bar takes the dropdown's solid surface. A transparent strip above an opaque
+   menu reads as two disconnected surfaces. Listed after the @supports block so
+   it wins over the translucent scrolled state. */
+.navbar.is-menu-open,
+.navbar.is-menu-open.is-scrolled {
+  background-color: var(--surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom-color: transparent;
 }
 
 .navbar.is-hidden {
@@ -320,7 +363,7 @@ textarea {
   list-style: none;
 }
 
-.navbar-item a {
+.navbar-item .nav-link {
   display: inline-block;
   padding: 0.65rem 0.9rem;
   border-radius: var(--radius);
@@ -334,8 +377,8 @@ textarea {
   transition: background-position 0.4s ease-out, color 0.3s ease;
 }
 
-.navbar-item a:hover,
-.navbar-item a:focus-visible {
+.navbar-item .nav-link:hover,
+.navbar-item .nav-link:focus-visible {
   background-position: left;
   color: var(--text-strong);
 }
@@ -344,9 +387,41 @@ textarea {
    background, so it is not signalled by hue alone. The brighter ember is used
    because the slid-in background is the raised surface, where plain ember
    would fall to 4.4:1. */
-.navbar-item a[aria-current="true"] {
+.navbar-item .nav-link[aria-current="true"] {
   color: var(--accent-on-raised);
   background-position: left;
+}
+
+/* Resume download. Outlined rather than solid so it stays subordinate to the
+   contact form's Send button, which is the page's one primary action.
+   ember-bright, not ember: the bar is transparent over the hero glow, where
+   plain ember would fall to roughly 4.1:1. */
+.nav-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-left: 0.5rem;
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent-on-raised);
+  font-size: clamp(0.9rem, 1.3vw, 1rem);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+}
+
+.nav-cta svg {
+  flex: none;
+}
+
+/* Fills on hover; ink on ember is 5.0:1 regardless of what sits behind. */
+.nav-cta:hover,
+.nav-cta:focus-visible {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }
 
 /* Hamburger — revealed by the media query below, and only when JS is present. */
@@ -404,6 +479,7 @@ textarea {
    ========================================================================== */
 
 .masthead {
+  position: relative;
   display: flex;
   align-items: center;
   min-height: 100vh;
@@ -412,9 +488,19 @@ textarea {
   min-height: 100svh;
   padding-top: var(--nav-height);
   padding-bottom: var(--section-gap);
+  /* Deliberately not overflow:hidden — the intro transforms the <h1> out to
+     the centre of the viewport, and clipping here would cut it off. The glow
+     spilling sideways is caught by overflow-x:hidden on html/body. */
 }
 
+/* Positioned, but deliberately WITHOUT a z-index. Being positioned is enough
+   to paint above .hero-glow-clip (both sit in the same z-index:0/auto layer and
+   this comes later in the DOM). Adding a numeric z-index here would create a
+   stacking context and trap the intro's #heroName — its z-index:160 would be
+   resolved inside this element and lose to the z-index:150 veil, hiding the
+   whole typing intro behind an opaque panel. */
 .masthead-inner {
+  position: relative;
   text-align: left;
 }
 
@@ -468,11 +554,36 @@ textarea {
    Shared section typography
    ========================================================================== */
 
+/* Numbered editorial head: index, title, then a short accent rule. Gives each
+   section a visual anchor instead of a lone centred heading. */
+.section-head {
+  margin-bottom: clamp(2rem, 5vh, 3rem);
+  text-align: center;
+}
+
+.section-index {
+  display: block;
+  margin-bottom: 0.5rem;
+  color: var(--accent);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.25em;
+}
+
 .section-title {
-  margin-bottom: clamp(1.5rem, 4vh, 2.5rem);
   color: var(--text-strong);
   font-size: clamp(1.75rem, 5vw, 2.25rem);
   text-align: center;
+}
+
+.section-head .section-title::after {
+  content: "";
+  display: block;
+  width: 48px;
+  height: 2px;
+  margin: 0.9rem auto 0;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent), transparent);
 }
 
 .section-text {
@@ -613,16 +724,39 @@ textarea {
 }
 
 .project-card {
+  position: relative;
   padding: clamp(1.25rem, 3.5vw, 2rem);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background-color: var(--surface-raised);
-  transition: border-color 0.3s ease;
+  /* transform + box-shadow only: neither triggers layout. */
+  transition: border-color 0.35s ease, transform 0.35s ease, box-shadow 0.35s ease;
 }
 
 .project-card:hover,
 .project-card:focus-within {
   border-color: var(--accent);
+  transform: translateY(-4px);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+
+/* Ember hairline that wipes across the top edge on hover. */
+.project-card::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 1.5rem;
+  right: 1.5rem;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(to right, transparent, var(--accent), transparent);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.project-card:hover::before,
+.project-card:focus-within::before {
+  opacity: 1;
 }
 
 .project-card-head {
@@ -662,6 +796,15 @@ textarea {
   color: var(--text);
   font-size: 0.875rem;
   white-space: nowrap;
+  transition: border-color 0.3s ease, color 0.3s ease;
+}
+
+/* Warms with the card rather than being individually hoverable, since the
+   chips are not interactive. */
+.project-card:hover .tech-tags li,
+.project-card:focus-within .tech-tags li {
+  border-color: var(--accent);
+  color: var(--text-strong);
 }
 
 /* The grouped university card: several small entries inside one card. */
@@ -720,6 +863,28 @@ textarea {
 /* Tighter inside the grouped card, where entries are stacked closer together. */
 .uni-project-list .repo-link {
   margin-top: 0.75rem;
+}
+
+/* Deliberately not a link and not accent-coloured — stone reads as a status
+   note rather than something to click, so nobody hunts for a 404. */
+.repo-private {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 1.25rem;
+  color: var(--text);
+  font-size: 0.9375rem;
+}
+
+.repo-private svg {
+  flex: none;
+  opacity: 0.8;
+}
+
+/* The Contact head sits on the raised panel, where plain ember drops to
+   4.4:1 at 13px. */
+.contact-inner .section-index {
+  color: var(--accent-on-raised);
 }
 
 /* ==========================================================================
@@ -862,6 +1027,248 @@ textarea {
 }
 
 /* ==========================================================================
+   Depth & atmosphere
+
+   Two fixed, non-interactive layers sit behind everything: a soft ember glow
+   anchored to the hero, and a very low-opacity grain. Flat dark backgrounds
+   read as empty; a little texture and a warm light source give the page depth
+   without competing with the content.
+   ========================================================================== */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Clips the glow to the masthead. A wrapper rather than overflow on .masthead
+   itself, because the intro transforms the <h1> out to the centre of the
+   viewport and clipping its parent would cut it off — the <h1> is not inside
+   this element. Without the clip, a short viewport lets the glow paint past
+   the hero and into the section below. */
+.hero-glow-clip {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Anchored to the hero rather than fixed to the viewport. A fixed glow would
+   travel down the page behind every section, and at its peak it lifts the
+   background enough to drop ember text to 4.13:1 — under AA. Confined to the
+   masthead it only ever sits behind paper and stone, which stay at 13.5:1 and
+   5.1:1 even at full strength. */
+.hero-glow {
+  position: absolute;
+  top: -20vh;
+  left: 50%;
+  z-index: 0;
+  width: min(120vw, 1100px);
+  height: min(120vw, 1100px);
+  transform: translateX(-50%);
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(201, 104, 60, 0.16) 0%,
+    rgba(201, 104, 60, 0.06) 35%,
+    transparent 68%
+  );
+  filter: blur(20px);
+}
+
+/* Inline SVG turbulence — no network request, and it tiles at any size. */
+.backdrop-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ==========================================================================
+   Scroll progress
+   ========================================================================== */
+
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 120;
+  width: 100%;
+  height: 2px;
+  transform: scaleX(0);
+  transform-origin: left;
+  background: linear-gradient(to right, var(--accent), var(--accent-hover));
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   Hero embellishments
+   ========================================================================== */
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 1.5rem;
+  padding: 0.4rem 0.9rem 0.4rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background-color: var(--surface-raised);
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.status-dot {
+  position: relative;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* Expanding ring, so the dot reads as "live" rather than decorative. */
+.status-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: statusPulse 2.4s ease-out infinite;
+}
+
+@keyframes statusPulse {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(2.8);
+  }
+}
+
+.hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(1.5rem, 5vw, 3.5rem);
+  margin-top: clamp(2rem, 5vh, 3rem);
+  padding-top: clamp(1.5rem, 4vh, 2rem);
+  border-top: 1px solid var(--border);
+  list-style: none;
+}
+
+.hero-stat-value {
+  display: block;
+  color: var(--text-strong);
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.hero-stat-label {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--text);
+  font-size: 0.8125rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.scroll-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: clamp(2rem, 6vh, 3.5rem);
+  color: var(--text);
+  font-size: 0.8125rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: color 0.3s ease;
+}
+
+.scroll-cue:hover,
+.scroll-cue:focus-visible {
+  color: var(--accent);
+}
+
+.scroll-cue svg {
+  animation: nudge 2s ease-in-out infinite;
+}
+
+@keyframes nudge {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(4px);
+  }
+}
+
+/* ==========================================================================
+   Scroll reveal
+
+   Elements marked data-reveal start shifted and transparent, then settle as
+   they enter the viewport.
+
+   Gated on .reveal-ready, which initReveal() adds to <html> as its very first
+   act — NOT on .js, which the inline head script sets merely because scripting
+   is enabled. If scripts.js 404s, fails to parse, or throws before initReveal
+   runs, the class is never added and nothing is ever hidden. A decorative
+   effect must not be able to blank the page.
+
+   :where() keeps these at zero specificity so ordinary component states — the
+   project-card hover lift, for one — can still override transform. Without it
+   `.js [data-reveal].is-visible` (0-3-0) silently beats `.project-card:hover`
+   (0-2-0) and the hover effect never renders.
+   ========================================================================== */
+
+.reveal-ready :where([data-reveal]) {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+}
+
+.reveal-ready :where([data-reveal].is-visible) {
+  opacity: 1;
+  transform: none;
+}
+
+/* ==========================================================================
+   Experience timeline
+   ========================================================================== */
+
+.role {
+  position: relative;
+  padding-left: 1.75rem;
+}
+
+.role::before {
+  content: "";
+  position: absolute;
+  top: 0.5em;
+  left: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* Roles after the first carry padding-top from the .role + .role divider, and
+   the dot is positioned against the padding box — so it needs the same offset
+   or it floats well above its heading. */
+.role + .role::before {
+  top: calc(2.5rem + 0.5em);
+}
+
+
+/* ==========================================================================
    Tablet
    ========================================================================== */
 
@@ -913,10 +1320,25 @@ textarea {
     display: flex;
   }
 
-  .navbar-item a {
+  .navbar-item .nav-link {
     display: block;
     padding: 0.9rem 0.75rem;
     font-size: 1.05rem;
+  }
+
+  /* In the dropdown the CTA becomes a full-width button, separated from the
+     links above it so it does not read as a fifth destination. */
+  .navbar-item--cta {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .nav-cta {
+    justify-content: center;
+    margin-left: 0;
+    padding-block: 0.85rem;
+    width: 100%;
   }
 
   .navbar-items {
@@ -960,5 +1382,23 @@ textarea {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  /* Reveal-on-scroll becomes a no-op rather than an instant snap, and the
+     content does not depend on the observer having run. */
+  .reveal-ready :where([data-reveal]) {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Purely decorative loops with nothing to convey when motion is unwanted. */
+  .status-dot::after,
+  .scroll-cue svg {
+    animation: none;
+  }
+
+  .project-card:hover,
+  .project-card:focus-within {
+    transform: none;
   }
 }

@@ -10,7 +10,7 @@ Website Status: ```Active```
 - `index.html` — page markup
 - `css/styles.css` — all styling; tokens up top, breakpoints at 900px (tablet) and 720px (mobile)
 - `js/scripts.js` — FLIP intro transition, nav auto-hide, mobile menu, active-section highlighting, auto-growing textarea
-- `assets/` — images and favicon
+- `assets/` — favicon, images, and `Ali-Hilal-Resume.pdf` (served by the nav download button)
 
 ## Local preview
 
@@ -24,6 +24,9 @@ Then open http://localhost:4173.
 - **The intro is a FLIP shared-element transition, not a splash screen.** There is only one "Ali Hilal" on the page — the masthead `<h1>`. On load it is measured in its natural position, transformed to the centre of the viewport over a full-bleed veil, typed into character by character, then released so it glides back into place while the rest of the site fades in around it. Because no second element is involved there is nothing to hand off and no cross-fade, which is what makes the landing read as continuous. Only `transform` and `opacity` animate, so nothing re-lays-out mid-flight.
 - The heading text lives in the markup, so it still renders for search engines and with JavaScript unavailable.
 - The intro is skippable with any key or pointer press, is skipped entirely under `prefers-reduced-motion`, and every rule that shows the veil is gated on a class on `<html>` — so the failsafe timer in `<head>` is guaranteed to reveal the page even if `scripts.js` never loads or stalls partway through.
+- The navbar is transparent at the top so the hero glow runs behind it unbroken, and takes a blurred translucent panel once scrolled (solid while the mobile menu is open, so bar and dropdown read as one surface).
+- Motion and depth: a warm glow clipped to the hero, a faint page-wide grain, a scroll progress bar, numbered section heads, timeline dots on experience roles, card hover lift, and scroll-triggered reveals. All of it is disabled under `prefers-reduced-motion`.
+- The scroll reveal hides content until it scrolls in, so it is gated on a `reveal-ready` class that `initReveal()` adds as its first act — **not** on `js`, which only means scripting is enabled. If `scripts.js` never loads or throws, nothing is hidden. A second failsafe reveals everything if the observer never delivers.
 - The Projects section is text-only cards. The earlier screenshot-plus-hover-reveal layout was removed along with its CSS when the project list changed, so nothing is left behind unused.
 - Content (experience, projects, skills, bio) tracks `Ali Hilal Resume May 2026.pdf`. The University Internships tab and the three university projects are carried over from the site's earlier content and are not on the resume.
 

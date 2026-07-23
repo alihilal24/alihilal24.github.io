@@ -220,6 +220,12 @@
       var current = Math.max(window.scrollY, 0);
       var navHeight = nav.offsetHeight;
 
+      // The bar is transparent at the very top so the hero glow reads as one
+      // continuous wash; it only takes a backdrop once there is content behind
+      // it. Set before the jitter threshold below, which would otherwise skip
+      // the very first few pixels of scroll.
+      nav.classList.toggle("is-scrolled", current > 8);
+
       if (Math.abs(current - lastScroll) < SCROLL_DELTA) {
         return;
       }
@@ -250,6 +256,10 @@
       },
       { passive: true }
     );
+
+    // A reload part-way down the page, or a deep link like /#contact, starts
+    // scrolled — without this the bar would stay transparent over content.
+    update();
   }
 
   // ---------------------------------------------------------------------------
@@ -264,6 +274,10 @@
     function setOpen(open) {
       navToggle.setAttribute("aria-expanded", String(open));
       navMenu.classList.toggle("is-open", open);
+      // The bar and the dropdown need to read as a single panel while open.
+      if (nav) {
+        nav.classList.toggle("is-menu-open", open);
+      }
     }
 
     navToggle.addEventListener("click", function () {
@@ -339,6 +353,138 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Reveal content as it scrolls into view.
+  //
+  // Elements opt in with data-reveal. Siblings that share a parent are
+  // staggered so a group settles in sequence rather than all at once. Each
+  // element is unobserved once shown, so nothing re-animates on scroll-back.
+  // ---------------------------------------------------------------------------
+
+  var STAGGER_STEP = 70; // ms between siblings
+  var STAGGER_MAX = 4; // cap, so a long list never crawls in
+  var REVEAL_FAILSAFE = 3000;
+
+  function initReveal() {
+    var targets = document.querySelectorAll("[data-reveal]");
+
+    if (!targets.length) {
+      return;
+    }
+
+    function revealAll() {
+      Array.prototype.forEach.call(targets, function (el) {
+        el.classList.add("is-visible");
+      });
+    }
+
+    // Without an observer, or when motion is unwanted, show everything now
+    // rather than leaving it stuck at opacity 0.
+    if (reduceMotion || !("IntersectionObserver" in window)) {
+      revealAll();
+      return;
+    }
+
+    // Only from here on is anything hidden. Setting the class first means a
+    // throw above this line leaves the page fully visible.
+    root.classList.add("reveal-ready");
+
+    var observerDelivered = false;
+
+    // A decorative effect must never be able to hide content permanently. If
+    // the observer has not delivered ANYTHING within this window, show
+    // everything. Conditional on observerDelivered: an unconditional timer
+    // would reveal the whole page at t+3s on a healthy load and the
+    // scroll-reveal would effectively stop existing.
+    //
+    // Skipped while the tab is backgrounded — IntersectionObserver is paused
+    // there, so firing would burn the effect before it is ever seen; becoming
+    // visible re-arms it.
+    function armFailsafe() {
+      window.setTimeout(function () {
+        if (!observerDelivered && !document.hidden) {
+          revealAll();
+        }
+      }, REVEAL_FAILSAFE);
+    }
+
+    armFailsafe();
+
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden && !observerDelivered) {
+        armFailsafe();
+      }
+    });
+
+    var observer = new IntersectionObserver(
+      function (entries) {
+        observerDelivered = true;
+
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) {
+            return;
+          }
+
+          var el = entry.target;
+          var siblings = el.parentNode
+            ? el.parentNode.querySelectorAll(":scope > [data-reveal]")
+            : [];
+          var index = Array.prototype.indexOf.call(siblings, el);
+          var step = Math.min(index < 0 ? 0 : index, STAGGER_MAX);
+
+          el.style.transitionDelay = step * STAGGER_STEP + "ms";
+          el.classList.add("is-visible");
+
+          observer.unobserve(el);
+        });
+      },
+      // Fire slightly before the element reaches the edge, so it is already
+      // settling by the time it is properly in view.
+      { rootMargin: "0px 0px -12% 0px", threshold: 0.05 }
+    );
+
+    Array.prototype.forEach.call(targets, function (el) {
+      observer.observe(el);
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Scroll progress bar
+  // ---------------------------------------------------------------------------
+
+  function initScrollProgress() {
+    var bar = document.getElementById("scrollProgress");
+
+    if (!bar) {
+      return;
+    }
+
+    var ticking = false;
+
+    function update() {
+      ticking = false;
+      var doc = document.documentElement;
+      var scrollable = doc.scrollHeight - window.innerHeight;
+      // A page shorter than the viewport has nothing to report.
+      var progress = scrollable > 0 ? Math.min(window.scrollY / scrollable, 1) : 0;
+      bar.style.transform = "scaleX(" + progress + ")";
+    }
+
+    window.addEventListener(
+      "scroll",
+      function () {
+        if (!ticking) {
+          ticking = true;
+          window.requestAnimationFrame(update);
+        }
+      },
+      { passive: true }
+    );
+
+    window.addEventListener("resize", update);
+    update();
+  }
+
+  // ---------------------------------------------------------------------------
   // Contact form: grow the message field with its content.
   // ---------------------------------------------------------------------------
 
@@ -376,6 +522,8 @@
   }
 
   initIntro();
+  initReveal();
+  initScrollProgress();
   initNavAutoHide();
   initNavToggle();
   initActiveSection();
