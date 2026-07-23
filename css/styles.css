@@ -688,27 +688,38 @@ textarea {
   font-size: 0.875rem;
 }
 
-/* Sits on the raised card surface, where plain ember would only reach 4.4:1. */
-.uni-project-list .link {
+/* Repository link, used by both the standalone project cards and the entries
+   inside the grouped university card. Pairs with .link, which supplies the
+   underline-on-hover; this only adds the icon layout and the colour.
+
+   Both live on the raised card surface, where plain ember would only reach
+   4.4:1 — hence --accent-on-raised. Must stay after the .link rules so the
+   equal-specificity :hover override wins on source order. */
+.repo-link {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  margin-top: 0.75rem;
+  margin-top: 1.25rem;
   color: var(--accent-on-raised);
   font-size: 0.9375rem;
 }
 
-.uni-project-list .link::before {
+.repo-link::before {
   background-color: var(--accent-on-raised);
 }
 
-.uni-project-list .link:hover,
-.uni-project-list .link:focus-visible {
+.repo-link:hover,
+.repo-link:focus-visible {
   color: var(--accent-on-raised);
 }
 
-.uni-project-list .link svg {
+.repo-link svg {
   flex: none;
+}
+
+/* Tighter inside the grouped card, where entries are stacked closer together. */
+.uni-project-list .repo-link {
+  margin-top: 0.75rem;
 }
 
 /* ==========================================================================
