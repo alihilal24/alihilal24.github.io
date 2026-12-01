@@ -592,8 +592,24 @@ textarea {
   font-weight: 400;
 }
 
-.about-section .section-text + .section-text {
+.about-section .section-text + .section-text,
+.project-card .section-text + .section-text {
   margin-top: 1.25rem;
+}
+
+/* Portrait beside the bio; stacks above it on narrow screens (see 720px block). */
+.about-intro {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 2.5rem;
+  align-items: start;
+}
+
+.about-photo {
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
 }
 
 /* Skills, as a definition list: the category is the term and the stack is the
@@ -680,8 +696,8 @@ textarea {
   display: block;
 }
 
-/* One role inside a tab. The University Internships tab stacks three of these,
-   the single-employer tabs hold one, and both cases use the same component. */
+/* One role inside a tab. The LinedanceAI and internships tabs stack two of these,
+   the CFM tab holds one, and both cases use the same component. */
 .role h3 {
   color: var(--text-strong);
   font-size: clamp(1.25rem, 3vw, 1.6rem);
@@ -1344,6 +1360,16 @@ textarea {
   .navbar-items {
     flex-wrap: wrap;
     justify-content: center;
+  }
+
+  .about-intro {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  .about-photo {
+    max-width: 220px;
+    justify-self: center;
   }
 
   /* Term above definition once there is no room for two columns. */

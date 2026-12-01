@@ -28,7 +28,8 @@ Then open http://localhost:4173.
 - Motion and depth: a warm glow clipped to the hero, a faint page-wide grain, a scroll progress bar, numbered section heads, timeline dots on experience roles, card hover lift, and scroll-triggered reveals. All of it is disabled under `prefers-reduced-motion`.
 - The scroll reveal hides content until it scrolls in, so it is gated on a `reveal-ready` class that `initReveal()` adds as its first act — **not** on `js`, which only means scripting is enabled. If `scripts.js` never loads or throws, nothing is hidden. A second failsafe reveals everything if the observer never delivers.
 - The Projects section is text-only cards. The earlier screenshot-plus-hover-reveal layout was removed along with its CSS when the project list changed, so nothing is left behind unused.
-- Content (experience, projects, skills, bio) tracks `Ali Hilal Resume May 2026.pdf`. The University Internships tab and the three university projects are carried over from the site's earlier content and are not on the resume.
+- Content (experience, projects, skills, bio) tracks the master resume as of 2026-12-01, held to the same rules as a tailored resume: no kill-list claims, no volume metrics (commits, LOC, file/test/migration counts), architect/owner/operator framing on Hilal Coffee, EERA, and Atlas, and the business never named alongside EERA. `assets/Ali-Hilal-Resume.pdf` is the December 2026 one-page cut; the "4 years" in the hero matches it.
+- `assets/ali-hilal.jpg` is the About portrait: a 640x800 crop (4:5) of the original photo, rendered at 240px (220px on mobile).
 
 ## Not-My-Code References:
 - [Font Awesome](https://fontawesome.com/) — icon artwork, now inlined as SVG rather than loaded at runtime
